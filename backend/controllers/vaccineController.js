@@ -1,33 +1,31 @@
-const db = require('../config/db');
-exports.getVaccines = (req, res) => {
-    const sl_no = req.params.sl_no;
+const getConnection = require('../config/db');
 
-    const query = `
-        SELECT p.baby_name, v.vaccination, v.date_vaccine, v.next_vaccine, v.next_vaccine_name
-        FROM vaccine_records v
-        JOIN patients p ON p.sl_no = v.sl_no
-        WHERE v.sl_no = ?
-        ORDER BY v.date_vaccine ASC
-    `;
-
-    db.query(query, [sl_no], (err, results) => {
-        if (err) return res.status(500).json({ error: err });
-
-        const baby_name = results[0]?.baby_name || 'Child';
-        res.json({ baby_name, vaccines: results });
-    });
+exports.getVaccines = async (req, res) => {
+    const { sl_no } = req.params;
+    try {
+        const conn = await getConnection();
+        const [rows] = await conn.execute('SELECT * FROM vaccine_records WHERE sl_no = ?', [sl_no]);
+        await conn.end();
+        res.json(rows);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
 };
 
-exports.addVaccine = (req, res) => {
-    const sl_no = req.params.sl_no;
-    const { vaccination, date_vaccine, next_vaccine, next_vaccine_name } = req.body;
-    const sql = 'INSERT INTO vaccine_records (sl_no, vaccination, date_vaccine, next_vaccine, next_vaccine_name) VALUES (?, ?, ?, ?, ?)';
-    db.query(
-        sql,
-        [sl_no, vaccination, date_vaccine || null, next_vaccine || null, next_vaccine_name || null],
-        (err, result) => {
-            if (err) return res.status(500).json({ error: err });
-            res.json({ message: 'Vaccine record added successfully' });
-        }
-    );
+exports.addVaccine = async (req, res) => {
+    const { sl_no } = req.params;
+    const { vaccine_name, date } = req.body;
+    try {
+        const conn = await getConnection();
+        await conn.execute(
+            'INSERT INTO vaccine_records (sl_no, vaccine_name, date) VALUES (?, ?, ?)',
+            [sl_no, vaccine_name, date]
+        );
+        await conn.end();
+        res.json({ message: 'Vaccine record added' });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+    }
 };

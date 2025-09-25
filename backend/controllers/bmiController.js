@@ -1,29 +1,31 @@
-const db = require('../config/db');
+const getConnection = require('../config/db');
 
-exports.getBMI = (req, res) => {
-  const sl_no = req.params.sl_no;
-  const sql = `
-    SELECT b.date, b.weight, b.height, p.baby_name
-    FROM bmi_records b
-    JOIN patients p ON b.sl_no = p.sl_no
-    WHERE b.sl_no = ?
-    ORDER BY b.date ASC
-  `;
-  db.query(sql, [sl_no], (err, results) => {
-    if (err) return res.status(500).json({ error: err });
-
-    const baby_name = results[0]?.baby_name || "Child";
-    const bmiData = results.map(({ date, weight, height }) => ({ date, weight, height }));
-    res.json({ baby_name, bmi: bmiData });
-  });
+exports.getBMI = async (req, res) => {
+  const { sl_no } = req.params;
+  try {
+    const conn = await getConnection();
+    const [rows] = await conn.execute('SELECT * FROM bmi_records WHERE sl_no = ?', [sl_no]);
+    await conn.end();
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
 };
 
-exports.addBMI = (req, res) => {
-  const sl_no = req.params.sl_no;
-  const { weight, height } = req.body;
-  const sql = `INSERT INTO bmi_records (sl_no, weight, height, date) VALUES (?, ?, ?, CURDATE())`;
-  db.query(sql, [sl_no, weight, height], (err, result) => {
-    if (err) return res.status(500).json({ error: err });
-    res.json({ message: "BMI record added successfully" });
-  });
+exports.addBMI = async (req, res) => {
+  const { sl_no } = req.params;
+  const { height, weight, date } = req.body;
+  try {
+    const conn = await getConnection();
+    await conn.execute(
+      'INSERT INTO bmi_records (sl_no, height, weight, date) VALUES (?, ?, ?, ?)',
+      [sl_no, height, weight, date]
+    );
+    await conn.end();
+    res.json({ message: 'BMI record added' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
 };

@@ -1,34 +1,44 @@
-const db = require('../config/db');
+const getConnection = require('../config/db');
+const fs = require('fs');
 const path = require('path');
 
-exports.getHistory = (req, res) => {
-  const sl_no = req.params.sl_no;
+module.exports = (imageUpload) => {
+  const uploadDir = path.join(__dirname, '../../uploads');
 
-  const query = `
-    SELECT h.todays_date, h.image_path, p.baby_name
-    FROM history_records h
-    JOIN patients p ON h.sl_no = p.sl_no
-    WHERE h.sl_no = ?
-    ORDER BY h.todays_date DESC
-  `;
+  return {
+    getHistory: async (req, res) => {
+      const { sl_no } = req.params;
+      try {
+        const conn = await getConnection();
+        const [rows] = await conn.execute('SELECT * FROM history_records WHERE sl_no = ?', [sl_no]);
+        await conn.end();
+        res.json(rows);
+      } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Server error' });
+      }
+    },
 
-  db.query(query, [sl_no], (err, results) => {
-    if (err) return res.status(500).json({ message: 'DB error', error: err });
-    const baby_name = results[0]?.baby_name || 'Child';
-    res.json({ baby_name, records: results });
-  });
-};
+    uploadHistory: [
+      imageUpload.single('image'),
+      async (req, res) => {
+        const { sl_no, description } = req.body;
+        if (!req.file) return res.status(400).json({ message: 'No image uploaded' });
 
-exports.uploadHistory = (req, res) => {
-  const sl_no = req.params.sl_no;
-  const file = req.file;
-
-  if (!file) return res.status(400).json({ message: 'No image uploaded' });
-
-  const query = `INSERT INTO history_records (sl_no, image_path) VALUES (?, ?)`;
-
-  db.query(query, [sl_no, file.filename], (err, result) => {
-    if (err) return res.status(500).json({ message: 'Failed to insert record', error: err });
-    res.json({ message: 'Prescription uploaded successfully' });
-  });
+        try {
+          const filename = req.file.filename;
+          const conn = await getConnection();
+          await conn.execute(
+            'INSERT INTO history_records (sl_no, description, image_path) VALUES (?, ?, ?)',
+            [sl_no, description, filename]
+          );
+          await conn.end();
+          res.json({ message: 'History uploaded successfully' });
+        } catch (err) {
+          console.error(err);
+          res.status(500).json({ message: 'Server error' });
+        }
+      }
+    ]
+  };
 };

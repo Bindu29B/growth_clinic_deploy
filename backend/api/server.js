@@ -4,22 +4,22 @@ const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const serverless = require('serverless-http');
 
 const app = express();
-const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use(express.json());
 app.use(
     cors({
-        origin: "*", // adjust for production
+        origin: "*",
         methods: ["GET", "POST", "PUT", "DELETE"],
         allowedHeaders: ["Content-Type", "Authorization"],
     })
 );
 
 // Ensure uploads directory exists
-const uploadDir = path.join(__dirname, "../uploads");
+const uploadDir = path.join(__dirname, "../../uploads");
 if (!fs.existsSync(uploadDir)) {
     fs.mkdirSync(uploadDir, { recursive: true });
 }
@@ -35,11 +35,11 @@ const imageUpload = multer({ storage: imageStorage });
 app.use('/uploads', express.static(uploadDir));
 
 // Routes
-const authRoutes = require('./routes/authRoutes');
-const userRoutes = require('./routes/userRoutes');
-const vaccineRoutes = require('./routes/vaccineRoutes');
-const bmiRoutes = require('./routes/bmiRoutes');
-const historyRoutes = require('./routes/historyRoutes')(imageUpload);
+const authRoutes = require('../routes/authRoutes');
+const userRoutes = require('../routes/userRoutes');
+const vaccineRoutes = require('../routes/vaccineRoutes');
+const bmiRoutes = require('../routes/bmiRoutes');
+const historyRoutes = require('../routes/historyRoutes')(imageUpload);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/patients', userRoutes);
@@ -47,7 +47,5 @@ app.use('/api/vaccine_records', vaccineRoutes);
 app.use('/api/bmi', bmiRoutes);
 app.use('/api/history_records', historyRoutes);
 
-// Start server
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT}`);
-});
+// Export handler for Vercel
+module.exports.handler = serverless(app);
